@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Modbus gateway",
+        "description": "Enter the Modbus TCP gateway (RS485 to Ethernet converter) that the EKFCMBCB7 interfaces are wired to. Fan coils are added afterwards.",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "framing": "Protocol",
+          "scan_interval": "Poll interval (seconds)"
+        },
+        "data_description": {
+          "framing": "Use \"Modbus RTU over TCP\" for transparent serial servers (Waveshare, USR, Elfin in transparent mode) and \"Modbus TCP\" for gateways that convert the protocol.",
+          "scan_interval": "The interface refreshes from the fan coil about every 20 s, so values below 20 gain little."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Modbus gateway",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "framing": "Protocol",
+          "scan_interval": "Poll interval (seconds)"
+        },
+        "data_description": {
+          "framing": "Use \"Modbus RTU over TCP\" for transparent serial servers (Waveshare, USR, Elfin in transparent mode) and \"Modbus TCP\" for gateways that convert the protocol.",
+          "scan_interval": "The interface refreshes from the fan coil about every 20 s, so values below 20 gain little."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the gateway. Check host, port and that the gateway is powered."
+    },
+    "abort": {
+      "already_configured": "A gateway with this host and port is already configured.",
+      "reconfigure_successful": "The gateway was updated."
+    }
+  },
+  "config_subentries": {
+    "fan_coil": {
+      "initiate_flow": {
+        "user": "Add fan coil",
+        "reconfigure": "Reconfigure fan coil"
+      },
+      "entry_type": "Fan coil",
+      "step": {
+        "user": {
+          "title": "Add fan coil",
+          "description": "The Modbus slave address is the D3-NET address of the fan coil plus 1 (range 1-64).",
+          "data": {
+            "name": "Name",
+            "slave_id": "Modbus slave address",
+            "min_temp": "Minimum setpoint",
+            "max_temp": "Maximum setpoint"
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure fan coil",
+          "description": "The Modbus slave address is the D3-NET address of the fan coil plus 1 (range 1-64).",
+          "data": {
+            "name": "Name",
+            "slave_id": "Modbus slave address",
+            "min_temp": "Minimum setpoint",
+            "max_temp": "Maximum setpoint"
+          }
+        }
+      },
+      "error": {
+        "slave_in_use": "Another fan coil on this gateway already uses this address.",
+        "no_response": "The unit did not answer at this address. Check the address and wiring, or submit again to add it anyway.",
+        "invalid_temperature_range": "The minimum must be lower than the maximum."
+      },
+      "abort": {
+        "reconfigure_successful": "The fan coil was updated."
+      }
+    }
+  },
+  "selector": {
+    "framing": {
+      "options": {
+        "rtu_over_tcp": "Modbus RTU over TCP (transparent serial server)",
+        "modbus_tcp": "Modbus TCP"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "room_temperature": { "name": "Room temperature" },
+      "water_in_temperature": { "name": "Entering water temperature" },
+      "cool_valve": { "name": "Cooling valve" },
+      "heat_valve": { "name": "Heating valve" },
+      "actual_mode": {
+        "name": "Operating mode",
+        "state": {
+          "cool": "Cooling",
+          "heat": "Heating",
+          "fan": "Fan"
+        }
+      },
+      "alarm_code": { "name": "Alarm code" },
+      "capabilities": { "name": "Capability flags (raw)" },
+      "alarm_level": { "name": "Alarm level" }
+    },
+    "binary_sensor": {
+      "running": { "name": "Running" },
+      "filter": { "name": "Filter" },
+      "alarm": { "name": "Alarm" }
+    },
+    "button": {
+      "filter_reset": { "name": "Reset filter sign" }
+    }
+  }
+}
