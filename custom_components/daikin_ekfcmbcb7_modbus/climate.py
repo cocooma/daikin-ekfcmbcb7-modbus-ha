@@ -37,7 +37,6 @@ from .protocol import (
     SWING_ON_VALUE,
     FanSpeed,
     UnitMode,
-    encode_power,
     encode_temperature,
 )
 
@@ -153,11 +152,11 @@ class FanCoilClimate(FanCoilEntity, ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set the mode; any mode other than off also switches the unit on."""
         if hvac_mode == HVACMode.OFF:
-            await self.coordinator.async_command([(HOLD_POWER, encode_power(False))], power=False)
+            await self.coordinator.async_command([(HOLD_POWER, self.coordinator.power_word(False))], power=False)
             return
         unit_mode = _HVAC_TO_UNIT[hvac_mode]
         await self.coordinator.async_command(
-            [(HOLD_MODE, MODE_VALUE[unit_mode]), (HOLD_POWER, encode_power(True))],
+            [(HOLD_MODE, MODE_VALUE[unit_mode]), (HOLD_POWER, self.coordinator.power_word(True))],
             set_mode=unit_mode,
             power=True,
         )
@@ -191,8 +190,8 @@ class FanCoilClimate(FanCoilEntity, ClimateEntity):
 
     async def async_turn_on(self) -> None:
         """Switch on and keep the unit's current mode."""
-        await self.coordinator.async_command([(HOLD_POWER, encode_power(True))], power=True)
+        await self.coordinator.async_command([(HOLD_POWER, self.coordinator.power_word(True))], power=True)
 
     async def async_turn_off(self) -> None:
         """Switch off."""
-        await self.coordinator.async_command([(HOLD_POWER, encode_power(False))], power=False)
+        await self.coordinator.async_command([(HOLD_POWER, self.coordinator.power_word(False))], power=False)

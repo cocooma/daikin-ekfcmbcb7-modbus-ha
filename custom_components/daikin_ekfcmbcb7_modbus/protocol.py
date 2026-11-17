@@ -57,6 +57,16 @@ SWING_OFF_VALUE = 0x0152  # 338: fixed, position P2
 
 FILTER_RESET_BIT = 0x0200  # 40001 bit9
 
+# 40001 "Lock Key Pad" bits: each set bit sends "remote control operation prohibited"
+# to the fan coil. The interface gives no way to read them back.
+LOCK_ALL = 1 << 1
+LOCK_ON_OFF = 1 << 2
+LOCK_SETPOINT = 1 << 3
+LOCK_MODE = 1 << 4
+LOCK_FAN_SPEED = 1 << 5
+LOCK_MASK = LOCK_ALL | LOCK_ON_OFF | LOCK_SETPOINT | LOCK_MODE | LOCK_FAN_SPEED
+INPUT_STATUS_ADDRESS = _REG_STATUS  # 30020, used to read the power state before a lock write
+
 
 class UnitMode(StrEnum):
     """Operating mode of the unit (40002 / low byte of 30021)."""
@@ -164,13 +174,14 @@ def decode_alarm_code(raw: int) -> str | None:
     return "".join(chars) or None
 
 
-def encode_power(on: bool, *, filter_reset: bool = False) -> int:
+def encode_power(on: bool, *, filter_reset: bool = False, locks: int = 0) -> int:
     """Value for holding register 40001.
 
-    The register also carries the filter reset and key lock bits, so writing it
-    always clears the locks. A filter reset must keep the current power state.
+    The register also carries the filter reset and key lock bits, so every write
+    replaces the locks: pass the lock bits that should stay on (`locks`), or they
+    are cleared. A filter reset must keep the current power state.
     """
-    return (1 if on else 0) | (FILTER_RESET_BIT if filter_reset else 0)
+    return (1 if on else 0) | (FILTER_RESET_BIT if filter_reset else 0) | (locks & LOCK_MASK)
 
 
 def parse_state(registers: list[int]) -> FanCoilState:

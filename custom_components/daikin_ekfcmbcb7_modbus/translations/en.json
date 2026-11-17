@@ -88,10 +88,18 @@
   },
   "entity": {
     "sensor": {
-      "room_temperature": { "name": "Room temperature" },
-      "water_in_temperature": { "name": "Entering water temperature" },
-      "cool_valve": { "name": "Cooling valve" },
-      "heat_valve": { "name": "Heating valve" },
+      "room_temperature": {
+        "name": "Room temperature"
+      },
+      "water_in_temperature": {
+        "name": "Entering water temperature"
+      },
+      "cool_valve": {
+        "name": "Cooling valve"
+      },
+      "heat_valve": {
+        "name": "Heating valve"
+      },
       "actual_mode": {
         "name": "Operating mode",
         "state": {
@@ -100,17 +108,48 @@
           "fan": "Fan"
         }
       },
-      "alarm_code": { "name": "Alarm code" },
-      "capabilities": { "name": "Capability flags (raw)" },
-      "alarm_level": { "name": "Alarm level" }
+      "alarm_code": {
+        "name": "Alarm code"
+      },
+      "capabilities": {
+        "name": "Capability flags (raw)"
+      },
+      "alarm_level": {
+        "name": "Alarm level"
+      }
     },
     "binary_sensor": {
-      "running": { "name": "Running" },
-      "filter": { "name": "Filter" },
-      "alarm": { "name": "Alarm" }
+      "running": {
+        "name": "Running"
+      },
+      "filter": {
+        "name": "Filter"
+      },
+      "alarm": {
+        "name": "Alarm"
+      }
     },
     "button": {
-      "filter_reset": { "name": "Reset filter sign" }
+      "filter_reset": {
+        "name": "Reset filter sign"
+      }
+    },
+    "switch": {
+      "lock_all": {
+        "name": "Keypad lock: all functions"
+      },
+      "lock_on_off": {
+        "name": "Keypad lock: on/off"
+      },
+      "lock_setpoint": {
+        "name": "Keypad lock: setpoint"
+      },
+      "lock_mode": {
+        "name": "Keypad lock: mode"
+      },
+      "lock_fan_speed": {
+        "name": "Keypad lock: fan speed"
+      }
     }
   }
 }

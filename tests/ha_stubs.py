@@ -91,6 +91,9 @@ class DataUpdateCoordinator(_Generic):
         except UpdateFailed:
             self.last_update_success = False
 
+    def async_update_listeners(self) -> None:
+        self.listener_updates = getattr(self, "listener_updates", 0) + 1
+
     def async_set_updated_data(self, data: Any) -> None:
         self.data = data
         self.updates.append(data)
@@ -135,6 +138,18 @@ class ClimateEntityFeature(enum.IntFlag):
 
 class _Entity:
     pass
+
+
+class _RestoreEntity:
+    """Tests set `restored_state` to the state string that "was saved before the restart"."""
+
+    restored_state: str | None = None
+
+    async def async_added_to_hass(self) -> None:
+        return None
+
+    async def async_get_last_state(self) -> Any:
+        return None if self.restored_state is None else types.SimpleNamespace(state=self.restored_state)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -214,6 +229,7 @@ class _Platform(_StrEnum):
     SENSOR = "sensor"
     BINARY_SENSOR = "binary_sensor"
     BUTTON = "button"
+    SWITCH = "switch"
 
 
 class _Voluptuous:
@@ -263,6 +279,7 @@ def install() -> None:
     _mod("homeassistant.helpers.device_registry")
     _mod("homeassistant.helpers.entity_platform", AddConfigEntryEntitiesCallback=Any)
     _mod("homeassistant.helpers.selector")
+    _mod("homeassistant.helpers.restore_state", RestoreEntity=_RestoreEntity)
     _mod("homeassistant.components.climate", HVACMode=HVACMode, HVACAction=HVACAction,
          ClimateEntityFeature=ClimateEntityFeature, ClimateEntity=_Entity, ATTR_HVAC_MODE="hvac_mode",
          FAN_AUTO="auto", FAN_LOW="low", FAN_MEDIUM="medium", FAN_HIGH="high", SWING_ON="on", SWING_OFF="off")
@@ -270,6 +287,7 @@ def install() -> None:
         ("sensor", "SensorEntity", "SensorEntityDescription"),
         ("binary_sensor", "BinarySensorEntity", "BinarySensorEntityDescription"),
         ("button", "ButtonEntity", "ButtonEntityDescription"),
+        ("switch", "SwitchEntity", "SwitchEntityDescription"),
     ):
         _mod(f"homeassistant.components.{name}", **{entity: _Entity, desc: _Description})
     sys.modules["voluptuous"] = _Voluptuous  # type: ignore[assignment]

@@ -1,6 +1,6 @@
 # Daikin EKFCMBCB7 Modbus Home Assistant Integration
 
-Controls Daikin fan coils through the **EKFCMBCB7 Modbus interface** over a Modbus TCP gateway. Supports **several gateways**, each with **several fan coils**, and gives every fan coil a **climate entity** plus sensors, binary sensors and a filter-reset button.
+Controls Daikin fan coils through the **EKFCMBCB7 Modbus interface** over a Modbus TCP gateway. Supports **several gateways**, each with **several fan coils**, and gives every fan coil a **climate entity** plus sensors, binary sensors, a filter-reset button and keypad-lock switches.
 
 > **Authorship:** this integration, its tests and this README were created by [Claude](https://www.anthropic.com/claude), an AI assistant made by Anthropic, from the vendor register specifications (Daikin/McQuay ADCSS1001 Rev K, ADCSS1002, and the EKFCMBCB7 Modbus list). Review it before using it on real equipment.
 
@@ -42,6 +42,7 @@ Settings for the gateway and for each fan coil can be changed later with **Recon
 | Sensors | room temperature, entering water temperature (if equipped), cooling valve %, heating valve %, operating mode, alarm code; disabled by default: alarm level, raw capability flags (30001) |
 | Binary sensors | running, filter (problem), alarm (problem) |
 | Button | reset filter sign |
+| Switches | keypad lock: all functions, on/off, setpoint, mode, fan speed (configuration category) |
 
 Changes made with the wall remote show up at the next poll (default 30 s). Writes are shown at once and confirmed or corrected by the next poll.
 
@@ -50,7 +51,7 @@ Changes made with the wall remote show up at the next poll (default 30 s). Write
 - The interface refreshes from the fan coil about every 20 s, so polling faster gains nothing.
 - **Alarm level:** the two vendor documents disagree on which level means fault/problem/warning, so the raw level is exposed and the *Alarm* binary sensor is on for any non-zero level.
 - **Capability flags:** register 30001 says which optional functions a unit has. The entering-water sensor and swing follow it; the **filter sensor and reset button do not**, because the filter sign is read from 30020 bit 5 and some units report 30001 bit 8 as 0 even though it works. If an entity you expect is missing or unavailable, enable the diagnostic *Capability flags (raw)* sensor to see what your unit reports.
-- Writing the power register clears the remote's key locks (a vendor behaviour); the filter-reset button keeps the current on/off state.
+- **Keypad locks (register 40001 bits 1-5):** each set bit tells the fan coil that the corresponding remote control operation is prohibited, so it locks the keys of the wired remote controller; there is no display on/off option in this interface. The interface cannot report the lock state, so the switches show an *assumed* state: what Home Assistant last set, restored after a restart (without writing to the unit). Because 40001 is one register, every write to it (switching on/off, changing the mode, the filter reset) re-sends the lock bits Home Assistant has on, so they are not cleared; a lock change also reads the unit's real power state first so it cannot switch the unit by accident. A lock set at the remote or by another system is neither seen nor preserved. Writing the on/off bit also sends a start/stop command, as before.
 - Temperature values `0x7FFF`, `0x4E20`, `0x2710` (no sensor / too high / too low) are shown as unknown.
 
 ## Development

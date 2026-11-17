@@ -27,7 +27,7 @@ from conftest import PACKAGE_DIR  # noqa: E402
 pkg.__package__ = "daikin_ekfcmbcb7_modbus"
 exec(compile((PACKAGE_DIR / "__init__.py").read_text(), str(PACKAGE_DIR / "__init__.py"), "exec"), pkg.__dict__)
 
-from daikin_ekfcmbcb7_modbus import binary_sensor, button, climate, config_flow, sensor  # noqa: E402
+from daikin_ekfcmbcb7_modbus import binary_sensor, button, climate, config_flow, sensor, switch  # noqa: E402
 from daikin_ekfcmbcb7_modbus import protocol as p  # noqa: E402
 from daikin_ekfcmbcb7_modbus.client import Framing, ModbusGateway  # noqa: E402
 from ha_stubs import (  # noqa: E402
@@ -118,12 +118,12 @@ def test_setup_creates_a_coordinator_per_fan_coil_and_survives_a_dead_unit(frami
             assert coords["s1"].data.ready and coords["s2"].data.ready
             assert coords["s3"].last_update_success is False  # nobody home at slave 3
 
-            for platform, per_unit in ((climate, 1), (sensor, 8), (binary_sensor, 3), (button, 1)):
+            for platform, per_unit in ((climate, 1), (sensor, 8), (binary_sensor, 3), (button, 1), (switch, 5)):
                 added = await _entities(platform, entry)
                 assert {k: len(v) for k, v in added.items()} == {"s1": per_unit, "s2": per_unit, "s3": per_unit}
 
-            ids = [e._attr_unique_id for plat in (climate, sensor, binary_sensor, button) for v in (await _entities(plat, entry)).values() for e in v]
-            assert len(ids) == len(set(ids)) == 3 * 13  # unique per unit and key
+            ids = [e._attr_unique_id for plat in (climate, sensor, binary_sensor, button, switch) for v in (await _entities(plat, entry)).values() for e in v]
+            assert len(ids) == len(set(ids)) == 3 * 18  # unique per unit and key
             assert all(i.startswith(("s1_", "s2_", "s3_")) for i in ids)
 
             dead = (await _entities(sensor, entry))["s3"][0]
@@ -408,5 +408,114 @@ def test_gateway_reconfigure_updates_or_aborts() -> None:
             other = SimpleNamespace(entry_id="other", unique_id=f"127.0.0.1:{sim.port}")
             flow.entries = [entry, other]
             assert (await flow.async_step_reconfigure(new))["reason"] == "already_configured"
+
+    asyncio.run(scenario())
+
+
+# ------------------------------------------------------------------ key locks
+
+
+def _locks(entities: list) -> dict:
+    return {e.entity_description.key: e for e in entities}
+
+
+def test_lock_switches_write_the_lock_bits_and_keep_the_power_state(framing) -> None:
+    async def scenario() -> None:
+        async with loaded(framing) as (sim, entry):
+            locks = _locks((await _entities(switch, entry))["s1"])
+            coord = entry.runtime_data.coordinators["s1"]
+            unit = sim.units[1]
+            assert set(locks) == {"lock_all", "lock_on_off", "lock_setpoint", "lock_mode", "lock_fan_speed"}
+            assert not any(lock.is_on for lock in locks.values())
+
+            await locks["lock_setpoint"].async_turn_on()
+            assert unit.holding[0] == p.LOCK_SETPOINT == 0b001000 and locks["lock_setpoint"].is_on
+            await locks["lock_fan_speed"].async_turn_on()
+            await locks["lock_all"].async_turn_on()
+            assert unit.holding[0] == p.LOCK_SETPOINT | p.LOCK_FAN_SPEED | p.LOCK_ALL
+            assert not locks["lock_mode"].is_on and not locks["lock_on_off"].is_on
+            await locks["lock_setpoint"].async_turn_off()
+            assert unit.holding[0] == p.LOCK_FAN_SPEED | p.LOCK_ALL
+
+            # a lock write must carry the unit's real power state, even if the cached state is stale
+            unit.input[19] |= 1  # switched on at the wall remote after the last poll
+            await locks["lock_mode"].async_turn_on()
+            assert unit.holding[0] & 1 == 1 and unit.holding[0] & p.LOCK_MASK == p.LOCK_FAN_SPEED | p.LOCK_ALL | p.LOCK_MODE
+            unit.input[19] &= ~1
+            await locks["lock_mode"].async_turn_off()
+            assert unit.holding[0] & 1 == 0
+
+    asyncio.run(scenario())
+
+
+def test_other_writes_to_40001_keep_the_locks(framing) -> None:
+    async def scenario() -> None:
+        async with loaded(framing) as (sim, entry):
+            locks = _locks((await _entities(switch, entry))["s1"])
+            ent = (await _entities(climate, entry))["s1"][0]
+            btn = (await _entities(button, entry))["s1"][0]
+            unit = sim.units[1]
+            await locks["lock_on_off"].async_turn_on()
+            await locks["lock_mode"].async_turn_on()
+            keep = p.LOCK_ON_OFF | p.LOCK_MODE
+
+            await ent.async_set_hvac_mode(HVACMode.HEAT)  # mode + power on
+            assert unit.holding[0] == 1 | keep
+            await ent.async_turn_off()
+            assert unit.holding[0] == keep
+            await ent.async_turn_on()
+            assert unit.holding[0] == 1 | keep
+            await btn.async_press()
+            assert unit.holding[0] == 1 | keep | p.FILTER_RESET_BIT
+            # unrelated registers do not touch 40001
+            before = len([w for w in unit.writes if w[0] == 0])
+            await ent.async_set_fan_mode("high")
+            await ent.async_set_temperature(temperature=21)
+            assert len([w for w in unit.writes if w[0] == 0]) == before
+            # a poll does not clear the assumed lock state
+            await entry.runtime_data.coordinators["s1"].async_refresh()
+            assert locks["lock_on_off"].is_on and locks["lock_mode"].is_on
+
+    asyncio.run(scenario())
+
+
+def test_lock_state_is_per_unit_and_restored_after_restart(framing) -> None:
+    async def scenario() -> None:
+        async with loaded(framing) as (sim, entry):
+            switches = await _entities(switch, entry)
+            one, two = _locks(switches["s1"]), _locks(switches["s2"])
+            await one["lock_all"].async_turn_on()
+            assert one["lock_all"].is_on and not two["lock_all"].is_on
+            assert sim.units[2].holding[0] == 0  # nothing was sent to the other unit
+
+        # After a restart the saved state comes back without writing to the unit ...
+        async with loaded(framing) as (sim, entry):
+            added, = [await _entities(switch, entry)]
+            lock = _locks(added["s1"])["lock_fan_speed"]
+            lock.restored_state = "on"
+            await lock.async_added_to_hass()
+            assert lock.is_on and sim.units[1].writes == []
+            # ... and is applied with the next write to 40001
+            ent = (await _entities(climate, entry))["s1"][0]
+            await ent.async_turn_on()
+            assert sim.units[1].holding[0] == 1 | p.LOCK_FAN_SPEED
+            lock.restored_state = "off"
+            other = _locks(added["s2"])["lock_fan_speed"]
+            other.restored_state = "off"
+            await other.async_added_to_hass()
+            assert not other.is_on
+
+    asyncio.run(scenario())
+
+
+def test_lock_switch_needs_a_reachable_unit() -> None:
+    async def scenario() -> None:
+        async with loaded(Framing.RTU_OVER_TCP) as (sim, entry):
+            lock = _locks((await _entities(switch, entry))["s3"])["lock_all"]  # unit 3 is absent
+            assert lock.available is False
+            coord = entry.runtime_data.coordinators["s3"]
+            with pytest.raises(HomeAssistantError):
+                await lock.async_turn_on()
+            assert coord.locks == 0 and not lock.is_on  # a failed write is not remembered
 
     asyncio.run(scenario())

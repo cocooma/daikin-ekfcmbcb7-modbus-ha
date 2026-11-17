@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .client import ModbusError, ModbusGateway
 from .const import CONF_MAX_TEMP, CONF_MIN_TEMP, CONF_SLAVE_ID, DEFAULT_MAX_TEMP, DEFAULT_MIN_TEMP, DOMAIN
-from .protocol import INPUT_COUNT, INPUT_START, FanCoilState, parse_state
+from .protocol import HOLD_POWER, INPUT_COUNT, INPUT_START, INPUT_STATUS_ADDRESS, FanCoilState, encode_power, parse_state
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +46,9 @@ class FanCoilCoordinator(DataUpdateCoordinator[FanCoilState]):
         self.slave_id: int = int(subentry.data[CONF_SLAVE_ID])
         self.min_temp: float = float(subentry.data.get(CONF_MIN_TEMP, DEFAULT_MIN_TEMP))
         self.max_temp: float = float(subentry.data.get(CONF_MAX_TEMP, DEFAULT_MAX_TEMP))
+        # Key lock bits of 40001 that Home Assistant keeps on. The interface cannot report
+        # them back, so this is the assumed state, restored by the lock switches after a restart.
+        self.locks = 0
 
     async def _async_update_data(self) -> FanCoilState:
         """Read all state with a single request."""
@@ -72,3 +75,23 @@ class FanCoilCoordinator(DataUpdateCoordinator[FanCoilState]):
             raise HomeAssistantError(f"Could not send command to unit {self.slave_id}: {err}") from err
         if self.data is not None:
             self.async_set_updated_data(dataclasses.replace(self.data, **changes))
+
+    def power_word(self, on: bool, *, filter_reset: bool = False) -> int:
+        """Value for 40001 that keeps the key locks Home Assistant has set."""
+        return encode_power(on, filter_reset=filter_reset, locks=self.locks)
+
+    async def async_set_lock(self, mask: int, locked: bool) -> None:
+        """Set or clear key lock bits in 40001.
+
+        The power state is read from the unit just before, because the same
+        register carries the start/stop bit and a stale value would switch the
+        unit.
+        """
+        new = self.locks | mask if locked else self.locks & ~mask
+        try:
+            status = (await self.gateway.read_input_registers(self.slave_id, INPUT_STATUS_ADDRESS, 1))[0]
+            await self.gateway.write_register(self.slave_id, HOLD_POWER, encode_power(bool(status & 1), locks=new))
+        except ModbusError as err:
+            raise HomeAssistantError(f"Could not change the key lock of unit {self.slave_id}: {err}") from err
+        self.locks = new
+        self.async_update_listeners()

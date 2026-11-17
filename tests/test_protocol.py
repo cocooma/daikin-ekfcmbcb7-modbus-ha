@@ -153,3 +153,17 @@ def test_filter_alert_does_not_depend_on_the_capability_flag() -> None:
     assert state.capabilities == caps_without_filter
     assert not p.parse_state(regs(r30001=0x0101, r30020=1)).filter_alert
     assert p.parse_state(regs(r30001=0x0101, r30020=1)).has_filter_sign
+
+
+def test_lock_bits_match_the_spec() -> None:
+    # 40001: bit1 all functions, bit2 on/off, bit3 set point, bit4 mode set, bit5 fan speed
+    assert (p.LOCK_ALL, p.LOCK_ON_OFF, p.LOCK_SETPOINT, p.LOCK_MODE, p.LOCK_FAN_SPEED) == (0x02, 0x04, 0x08, 0x10, 0x20)
+    assert p.LOCK_MASK == 0x3E
+    assert not p.LOCK_MASK & (p.FILTER_RESET_BIT | 1)  # no overlap with start/stop and filter reset
+
+
+def test_encode_power_carries_the_locks() -> None:
+    assert p.encode_power(True, locks=p.LOCK_MODE | p.LOCK_FAN_SPEED) == 0x31
+    assert p.encode_power(False, locks=p.LOCK_ALL) == 0x02
+    assert p.encode_power(True, filter_reset=True, locks=p.LOCK_ON_OFF) == 0x0205
+    assert p.encode_power(True, locks=0xFFFF) == 0x3F  # only the five lock bits are ever written
