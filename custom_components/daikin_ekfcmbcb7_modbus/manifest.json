@@ -1,6 +1,9 @@
 {
   "domain": "daikin_ekfcmbcb7_modbus",
   "name": "Daikin EKFCMBCB7 Modbus Home Assistant Integration",
+  "categories": [
+    "climate.heat_pumps_air_conditioning"
+  ],
   "codeowners": [
     "@cocooma"
   ],
