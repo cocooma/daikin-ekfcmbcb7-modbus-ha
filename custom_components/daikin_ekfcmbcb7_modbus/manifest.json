@@ -1,12 +1,14 @@
 {
   "domain": "daikin_ekfcmbcb7_modbus",
   "name": "Daikin EKFCMBCB7 Modbus Home Assistant Integration",
-  "codeowners": [],
+  "codeowners": [
+    "@cocooma"
+  ],
   "config_flow": true,
-  "documentation": "https://github.com/your-name/daikin-ekfcmbcb7-modbus-ha",
+  "documentation": "https://github.com/cocooma/daikin-ekfcmbcb7-modbus-ha",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/your-name/daikin-ekfcmbcb7-modbus-ha/issues",
+  "issue_tracker": "https://github.com/cocooma/daikin-ekfcmbcb7-modbus-ha/issues",
   "requirements": [],
   "version": "0.1.0"
 }

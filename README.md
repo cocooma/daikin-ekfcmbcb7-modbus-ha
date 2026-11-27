@@ -27,7 +27,9 @@ All fan coils on a gateway share one TCP connection; requests are sent one at a 
 
 ## Install
 
-1. Copy `custom_components/daikin_ekfcmbcb7_modbus` into your Home Assistant `config/custom_components/` folder (or add this repository to HACS as a custom repository).
+1. Install the files, either way:
+   - **HACS:** open HACS, choose **Custom repositories** from the top-right menu, add `https://github.com/cocooma/daikin-ekfcmbcb7-modbus-ha` with type **Integration**, then download it.
+   - **Manual:** copy `custom_components/daikin_ekfcmbcb7_modbus` into your Home Assistant `config/custom_components/` folder.
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Daikin EKFCMBCB7 Modbus Home Assistant Integration**. Enter the gateway.
 4. On the gateway entry, choose **Add fan coil** for each unit. If the gateway is connected, the address is probed; if the unit does not answer you can submit again to add it anyway.
@@ -62,3 +64,9 @@ pytest
 ```
 
 `tests/simulator.py` simulates a gateway (both framings) with fan coil interfaces behind it. `tests/ha_stubs.py` provides minimal Home Assistant stand-ins, so the tests do not need Home Assistant installed; they therefore cannot prove compatibility with a specific HA release.
+
+## License
+
+[MIT](LICENSE).
+
+This is an independent project, not affiliated with or endorsed by Daikin. Daikin is a trademark of its owner and is used only to identify compatible equipment.
